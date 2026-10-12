@@ -402,15 +402,22 @@ async function syncPending() {
 }
 
 net.onChange(online => {
-  if (online) void syncPending()
-  else if (!readerEl.hidden) setStatus('Offline — your place is being saved locally.')
+  // The shelf dims what cannot be opened, so it has to follow the state.
+  if (!libraryEl.hidden) void paintShelf().catch(() => {})
+  if (online) {
+    if (statusEl.textContent?.startsWith('Offline')) setStatus()
+    void syncPending()
+  } else {
+    setStatus(readerEl.hidden
+      ? 'Offline — only saved books can be opened.'
+      : 'Offline — your place is being saved locally.')
+  }
 })
 
 void registerServiceWorker()
 // Trust the backend, not the interface: this device's own service can be
 // stopped while its wifi is perfect.
 void net.probe().then(online => { if (online) void syncPending() })
-addEventListener('online', () => void net.probe())
 
 // Position changes are debounced, so a tab closing mid-debounce would lose the
 // last page turn without this.
