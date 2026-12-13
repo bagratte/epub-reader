@@ -357,6 +357,22 @@ sharp edges:
 - **`FootnoteHandler` needs `before-render`, not just `render`.** The popover's
   view is created detached, and a detached paginator never renders — so the
   handler's promise never settles and the note silently never opens.
+- **The popover's view gets the paginator's page defaults.** 48px of margin
+  above and below in a box 9rem tall left about one line, so a note's heading
+  pushed its text onto a second page nobody could turn to — the popover
+  showed the note number and nothing else. `before-render` is where to fix
+  it: the note's renderer exists by then, so `reader.ts` sets it scrolled,
+  with no margin or gap, and fits the popover to the note on `render`.
+- **A guessed footnote whose target is an inline wrapper cannot be
+  extracted.** With no `epub:type="noteref"` on the link, foliate guesses from
+  superscript styling, then climbs from the target out of `span`/`a`/`sup` to
+  find a block. A note wrapped in `<span id>` (invalid, but seen in
+  *Братья Карамазовы*) climbs to `<body>`, finds an inline sibling and
+  throws. The popover is already showing by then, holding the whole notes
+  chapter, and `reader.ts` falls back to navigating — so it looks like a jump
+  to the notes plus a box of gibberish. The fix used so far is in the book,
+  not the code: mark the links `noteref` and the notes
+  `<aside epub:type="endnote">`, which takes foliate's direct path.
 - **`margin` is vertical only.** The paginator's `--_margin` feeds
   `grid-template-rows` and nothing else. Horizontal space is `gap` — a
   percentage that is both the outer left/right padding and the inter-column
