@@ -211,6 +211,12 @@ export class Continuous extends HTMLElement {
    */
   #pending: { index: number; offset: number; anchor?: any } | null = null
   #pendingUntil = 0
+  /**
+   * The text at the top of the screen as of the last report. A resize reflows
+   * every section, so a scroll offset taken before it names different words
+   * after it — this is what a rotation holds on to instead.
+   */
+  #anchor: { index: number; range: Range } | null = null
 
   sections: Section[] = []
   book: Book | null = null
@@ -245,6 +251,11 @@ export class Continuous extends HTMLElement {
     `
     this.#scroller = this.#root.getElementById('scroller')!
 
+    // A position being held while heights settle must let go the moment the
+    // reader moves, or the next measurement drags them back to it.
+    for (const type of ['wheel', 'touchstart', 'mousedown']) {
+      this.#scroller.addEventListener(type, () => { this.#pending = null }, { passive: true })
+    }
     this.#scroller.addEventListener('scroll', () => {
       this.dispatchEvent(new Event('scroll'))
       clearTimeout(this.#scrollTimer)
@@ -265,7 +276,18 @@ export class Continuous extends HTMLElement {
     // A resize changes the horizontal gap and therefore every measured height.
     // It also fires once when the element is first attached, which is what
     // gets the first reconcile done with a root that has a real size.
+    //
+    // Rotating a tablet is such a resize: every section reflows, and the same
+    // scroll offset lands paragraphs away. Hold the text that was at the top
+    // of the screen, exactly as a navigation holds its target, until the new
+    // heights settle. The range is the one taken before the reflow — reports
+    // are debounced, so none has run since.
     this.#hostResize = new ResizeObserver(() => {
+      const anchor = this.#anchor
+      if (anchor && !this.#holding()) {
+        this.#pending = { index: anchor.index, offset: anchorTop(anchor.range) ?? 0, anchor: anchor.range }
+        this.#pendingUntil = Date.now() + ANCHOR_SETTLE_MS
+      }
       clearTimeout(this.#relayoutTimer)
       this.#relayoutTimer = setTimeout(() => this.#relayoutAll(), 120)
     })
@@ -647,6 +669,11 @@ export class Continuous extends HTMLElement {
       this.#measure(view)
     }
     this.#reconcile()
+    this.#reapply()
+  }
+
+  #holding() {
+    return this.#pending != null && Date.now() <= this.#pendingUntil
   }
 
   // --- position --------------------------------------------------------------
@@ -682,6 +709,9 @@ export class Continuous extends HTMLElement {
     const fraction = clamp((this.#scroller.scrollTop - slot.offsetTop) / height, 0, 1)
     const view = this.#views.get(index)
     const range = view ? this.#visibleRange(view) : null
+    // While a position is held, the screen is still converging on it; taking
+    // a new anchor from it would drift a line on every rotation.
+    if (range && !this.#holding()) this.#anchor = { index, range }
 
     this.dispatchEvent(new CustomEvent('relocate', {
       detail: { reason, range, index, fraction },

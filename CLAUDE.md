@@ -312,6 +312,16 @@ Things that cost time here, all of them non-obvious:
   measures through `anchorTop()` for the same reason — a zero rect would read
   as offset 0 and silently restore to the top of the section.
 
+- **A resize — rotating a tablet — has to hold the text, not the offset.**
+  A width change reflows every section, so the same `scrollTop` names
+  different words afterwards, and each rotation drifted the reader a few
+  paragraphs. The host `ResizeObserver` now pins the range from the last
+  report through `#pending`, the same hold a navigation uses. Two details
+  matter: no new anchor is taken while a hold is active, or each rotation
+  creeps a line; and a wheel or touch drops the hold, or the next
+  measurement yanks the reader back. Playwright reproduces it with
+  `setViewportSize` between 800×1280 and 1280×800 — no tablet needed.
+
 Worth knowing: **a failed restore silently overwrites the saved position**,
 because arriving at the top of the book relocates and the debounced write
 follows. That is not specific to this renderer, but it destroys the evidence
