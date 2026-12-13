@@ -376,6 +376,7 @@ document.addEventListener('keydown', e => {
     openPanel('display')
   } else if (e.key === '/') {
     if (!contents.isOpen) openPanel('contents')
+    contents.focusSearch()
   } else {
     return
   }

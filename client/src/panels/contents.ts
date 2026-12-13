@@ -49,17 +49,29 @@ export class ContentsPanel {
     this.#renderToc()
   }
 
-  open() {
+  /**
+   * Focus defaults to on only where there is a real pointer. On a touch screen
+   * focusing raises the keyboard, which covers half the list, and the browser
+   * then scrolls the input into view — which once undid the reveal below.
+   */
+  open(focus = matchMedia('(hover: hover) and (pointer: fine)').matches) {
     this.#root.hidden = false
-    this.#input.focus()
     // Only on open: doing this on every relocate would fight the user's own
     // scrolling while they browse the list.
     this.#revealCurrent()
+    if (focus) this.focusSearch()
   }
 
+  focusSearch() { this.#input.focus({ preventScroll: true }) }
+
+  /** Centres the current entry by scrolling the list alone. scrollIntoView
+   *  would also scroll every ancestor, the panel and page included. */
   #revealCurrent() {
     const current = this.#list.querySelector<HTMLElement>('a.current')
-    current?.scrollIntoView({ block: 'center' })
+    if (!current) return
+    const box = this.#list.getBoundingClientRect()
+    const row = current.getBoundingClientRect()
+    this.#list.scrollTop += row.top - box.top - (box.height - row.height) / 2
   }
 
   close() {

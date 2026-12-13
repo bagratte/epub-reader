@@ -326,7 +326,16 @@ foliate-view { flex: 1; min-width: 0; }
   overscroll-behavior: contain;
   z-index: 6;
 }
-#contents { left: 0; }
+/* The search field and its note stay put; only the list scrolls. With the
+   whole panel scrolling, the field scrolled away, and focusing it on a phone
+   made the browser scroll the panel back to the top to show it. */
+#contents { left: 0; overflow: hidden; }
+#contents .panel-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 #display {
   left: auto;
   right: 0;
