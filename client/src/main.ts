@@ -22,6 +22,8 @@ const scrimEl = $<HTMLElement>('#scrim')
 const footnoteEl = $<HTMLElement>('#footnote')
 const footnoteBody = $<HTMLElement>('#footnote-body')
 const pickerEl = $<HTMLInputElement>('#picker')
+const histBackEl = $<HTMLButtonElement>('#hist-back')
+const histFwdEl = $<HTMLButtonElement>('#hist-fwd')
 
 const setStatus = (text = '') => { statusEl.textContent = text }
 
@@ -231,6 +233,7 @@ async function showBook(id: string) {
   closeOverlays()
   labelEl.textContent = ''
   pctEl.textContent = ''
+  histBackEl.disabled = histFwdEl.disabled = true
   setStatus('Loading…')
 
   try {
@@ -240,6 +243,7 @@ async function showBook(id: string) {
 
     reader ??= new Reader($('#view'), showFootnote)
     reader.onDocument(watchActivity)
+    reader.onHistory(updateHistoryButtons)
     reader.onRelocate(({ cfi, fraction, label, tocHref }) => {
       // A late relocate from a book the user has already navigated away from
       // must not overwrite the new book's position.
@@ -252,6 +256,8 @@ async function showBook(id: string) {
 
     await reader.open(file, settings, saved?.cfi)
     if (token !== loadToken) return
+    // Opening clears foliate's history without announcing it.
+    updateHistoryButtons()
 
     contents.attach(reader)
     document.title = book.title ?? book.filename
@@ -278,6 +284,13 @@ async function showBook(id: string) {
   }
 }
 
+// --- history -----------------------------------------------------------------
+
+function updateHistoryButtons() {
+  histBackEl.disabled = !reader?.canGoBack
+  histFwdEl.disabled = !reader?.canGoForward
+}
+
 // --- footnotes ---------------------------------------------------------------
 
 function showFootnote(view: HTMLElement) {
@@ -302,6 +315,8 @@ function route() {
 // --- wiring ------------------------------------------------------------------
 
 $('#back').addEventListener('click', () => { location.hash = '#/' })
+histBackEl.addEventListener('click', () => reader?.back())
+histFwdEl.addEventListener('click', () => reader?.forward())
 $('#toc-btn').addEventListener('click', () => openPanel('contents'))
 $('#display-btn').addEventListener('click', () => openPanel('display'))
 scrimEl.addEventListener('click', closePanels)

@@ -47,6 +47,7 @@ export class Reader {
   #view: any
   #onRelocate?: (r: Relocation) => void
   #onDocument?: (doc: Document) => void
+  #onHistory?: () => void
   #footnotes = new FootnoteHandler()
   /** foliate's close() is not idempotent — Paginator.destroy() nulls its own
    *  view and then dereferences it on a second call. Track state ourselves. */
@@ -83,6 +84,11 @@ export class Reader {
     this.#footnotes.addEventListener('before-render', (e: Event) => {
       onFootnote((e as CustomEvent).detail.view)
     })
+
+    // foliate records every navigation — links, contents, search — and keeps
+    // the entry you are on up to date as you page or scroll, so going back
+    // returns to the exact place left, not the top of that chapter.
+    this.#view.history.addEventListener('index-change', () => this.#onHistory?.())
 
     // Events inside the book's iframe never reach the host document, so hand
     // each section's document out as it loads and let the host listen there.
@@ -128,6 +134,10 @@ export class Reader {
         // start rather than showing nothing.
       }
     }
+    // Only goTo() records a history entry, so starting from the top leaves
+    // none: the first jump would then have nothing to go back to. foliate's
+    // own init() seeds it the same way.
+    this.#view.history.pushState(0)
     // The paginator renders nothing until told to; the continuous renderer
     // starts itself at section 0, and a next() here would scroll off it.
     if (!this.#continuous) this.#view.renderer.next()
@@ -217,6 +227,16 @@ export class Reader {
   goRight() { return this.#view.goRight() }
 
   goTo(target: string) { return this.#view.goTo(target) }
+
+  /** Called whenever back/forward availability may have changed. */
+  onHistory(fn: () => void) {
+    this.#onHistory = fn
+  }
+
+  get canGoBack(): boolean { return this.#opened && this.#view.history.canGoBack }
+  get canGoForward(): boolean { return this.#opened && this.#view.history.canGoForward }
+  back() { this.#view.history.back() }
+  forward() { this.#view.history.forward() }
 
   /** Frees the book's iframe and listeners. Safe to call when nothing is open. */
   close() {
