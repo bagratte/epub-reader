@@ -43,6 +43,21 @@ const MEASURE_PX = 720
 /** Large enough that the cap never binds, so `gap` alone sets the margins. */
 const UNCAPPED_MEASURE = 100_000
 
+/**
+ * The note popover shows a fragment cut out of a chapter, so the spacing the
+ * book gave it there — a heading set in from the left, a margin above it to
+ * part it from the previous note — is only padding in a box this small.
+ */
+const NOTE_CSS = `
+  body > :first-child { margin-block-start: 0 !important; margin-inline: 0 !important; }
+  body > :first-child > :first-child { margin-block-start: 0 !important; }
+  body > :last-child { margin-block-end: 0 !important; }
+  body > :last-child > :last-child { margin-block-end: 0 !important; }
+`
+
+/** The tallest a note popover grows before it scrolls instead. */
+const NOTE_MAX_HEIGHT = '40vh'
+
 export class Reader {
   #view: any
   #onRelocate?: (r: Relocation) => void
@@ -56,6 +71,8 @@ export class Reader {
   #file?: File
   #continuous = false
   #lastCfi?: string
+  /** Last applied, so a footnote popover can match the page it opened over. */
+  #settings?: Settings
 
   constructor(element: Element, onFootnote: (view: HTMLElement) => void) {
     this.#view = element
@@ -82,7 +99,37 @@ export class Reader {
     // the host can attach it first. Listening only to 'render' means the
     // promise never settles and the note silently never opens.
     this.#footnotes.addEventListener('before-render', (e: Event) => {
-      onFootnote((e as CustomEvent).detail.view)
+      const view = (e as CustomEvent).detail.view
+      // The note gets a paginator of its own with foliate's defaults: 48px
+      // above and below, in a popover 9rem tall. That leaves room for about
+      // one line, so a note's heading pushed its text onto a second page
+      // nobody can turn to. Scroll it instead, with no margin of foliate's
+      // own — the popover's padding is the only inset, so it is even on every
+      // side — and in the reader's own type and colours.
+      const r = view.renderer
+      r.setAttribute('flow', 'scrolled')
+      r.setAttribute('margin', '0px')
+      r.setAttribute('gap', '0%')
+      if (this.#settings) r.setStyles?.(contentCSS(this.#settings) + NOTE_CSS)
+      onFootnote(view)
+    })
+    // 'render' comes once the note has been cut out of its chapter, so its
+    // document now holds the note alone: fit the popover to it, rather than
+    // leaving a two-line note at the top of a box sized for a paragraph.
+    // Observed, not measured once — a web font or an image arriving late
+    // changes the height after the first layout.
+    this.#footnotes.addEventListener('render', (e: Event) => {
+      const { view, target } = (e as CustomEvent).detail
+      const doc: Document | undefined =
+        target?.ownerDocument ?? target?.startContainer?.ownerDocument
+      const win = doc?.defaultView
+      if (!doc || !win) return
+      const fit = () => {
+        const h = Math.ceil(doc.documentElement.getBoundingClientRect().height)
+        if (h > 0) view.style.height = `min(${h}px, ${NOTE_MAX_HEIGHT})`
+      }
+      new win.ResizeObserver(fit).observe(doc.documentElement)
+      fit()
     })
 
     // foliate records every navigation — links, contents, search — and keeps
@@ -150,6 +197,7 @@ export class Reader {
    * the reader back where they were.
    */
   applySettings(settings: Settings) {
+    this.#settings = settings
     const renderer = this.#view.renderer
     if (!renderer) return
 

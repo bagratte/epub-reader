@@ -490,11 +490,13 @@ foliate-view { flex: 1; min-width: 0; }
   right: 0.35rem;
   z-index: 1;
 }
-#footnote-body { padding: 0.35rem; }
-/* The note renders in its own paginated view, which needs a definite height.
-   Kept modest: most notes are a sentence, and the popover should not cover
-   the passage that referenced it. */
-#footnote-body foliate-view { display: block; height: 9rem; }
+/* The only inset around a note: the view inside adds none of its own. The
+   right side clears the close button, which sits over the first line. */
+#footnote-body { padding: 0.75rem 2rem 0.75rem 0.75rem; }
+/* The note renders in its own view, which needs a definite height. This is
+   the height until the note has laid out; reader.ts then fits it to the note,
+   up to a cap, past which it scrolls. */
+#footnote-body foliate-view { display: block; height: 4rem; max-height: 40vh; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; }
