@@ -50,16 +50,15 @@ export class ContentsPanel {
   }
 
   /**
-   * Focus defaults to on only where there is a real pointer. On a touch screen
-   * focusing raises the keyboard, which covers half the list, and the browser
-   * then scrolls the input into view — which once undid the reveal below.
+   * Never focuses the search: opening the panel is for finding your place.
+   * On a touch screen focus would also raise the keyboard over half the list.
+   * `/` is the way to open it ready to type.
    */
-  open(focus = matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  open() {
     this.#root.hidden = false
     // Only on open: doing this on every relocate would fight the user's own
     // scrolling while they browse the list.
     this.#revealCurrent()
-    if (focus) this.focusSearch()
   }
 
   focusSearch() { this.#input.focus({ preventScroll: true }) }
