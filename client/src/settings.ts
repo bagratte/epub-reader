@@ -209,10 +209,11 @@ export function contentCSS(settings: Settings): string {
       opacity: ${settings.imageOpacity}%;
     }` : ''}
 
-    /* Footnotes are shown in a popover instead of interrupting the page. */
-    aside[epub|type~="endnote"],
+    /* Footnotes are shown in a popover instead of interrupting the page.
+       Endnotes and rear notes stay visible: they live in a notes chapter of
+       their own, which would otherwise read as a heading over nothing. The
+       popover still opens on them from a noteref. */
     aside[epub|type~="footnote"],
-    aside[epub|type~="note"],
-    aside[epub|type~="rearnote"] { display: none; }
+    aside[epub|type~="note"] { display: none; }
   `
 }
