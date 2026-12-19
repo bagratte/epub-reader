@@ -58,6 +58,20 @@ const NOTE_CSS = `
 /** The tallest a note popover grows before it scrolls instead. */
 const NOTE_MAX_HEIGHT = '40vh'
 
+/**
+ * An element's box inside a book's iframe, in the host window's coordinates.
+ * The iframe sits in closed shadow roots, but `frameElement` still reaches it
+ * from inside — the frame is same-origin — and its rect already reflects the
+ * paginator's column offset or the continuous renderer's scroll.
+ */
+function screenRect(el: Element | undefined): DOMRect | undefined {
+  const frame = el?.ownerDocument?.defaultView?.frameElement
+  if (!el || !frame) return undefined
+  const f = frame.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  return new DOMRect(f.left + r.left, f.top + r.top, r.width, r.height)
+}
+
 export class Reader {
   #view: any
   #onRelocate?: (r: Relocation) => void
@@ -73,8 +87,13 @@ export class Reader {
   #lastCfi?: string
   /** Last applied, so a footnote popover can match the page it opened over. */
   #settings?: Settings
+  /** Where the last followed link sits on screen, so its note can open by it. */
+  #noteAnchor?: DOMRect
 
-  constructor(element: Element, onFootnote: (view: HTMLElement) => void) {
+  constructor(
+    element: Element,
+    onFootnote: (view: HTMLElement, anchor?: DOMRect) => void,
+  ) {
     this.#view = element
 
     this.#view.addEventListener('relocate', (e: CustomEvent) => {
@@ -89,6 +108,7 @@ export class Reader {
 
     // Footnote links open in place rather than navigating away from the page.
     this.#view.addEventListener('link', (e: CustomEvent) => {
+      this.#noteAnchor = screenRect(e.detail.a)
       this.#footnotes.handle(this.#view.book, e)?.catch(() => {
         // Not a footnote after all, or it wouldn't resolve — let it navigate.
         this.#view.goTo(e.detail.href).catch(() => {})
@@ -111,7 +131,7 @@ export class Reader {
       r.setAttribute('margin', '0px')
       r.setAttribute('gap', '0%')
       if (this.#settings) r.setStyles?.(contentCSS(this.#settings) + NOTE_CSS)
-      onFootnote(view)
+      onFootnote(view, this.#noteAnchor)
     })
     // 'render' comes once the note has been cut out of its chapter, so its
     // document now holds the note alone: fit the popover to it, rather than

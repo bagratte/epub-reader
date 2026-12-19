@@ -293,9 +293,41 @@ function updateHistoryButtons() {
 
 // --- footnotes ---------------------------------------------------------------
 
-function showFootnote(view: HTMLElement) {
+/** Space kept between the popover and the link, and the window's edges. */
+const NOTE_GAP = 8
+
+function showFootnote(view: HTMLElement, anchor?: DOMRect) {
   footnoteBody.replaceChildren(view)
   footnoteEl.hidden = false
+  placeFootnote(anchor)
+}
+
+/**
+ * Open the note beside the link that called it: below it when the link is in
+ * the top half of the window, above it otherwise. Pinning the edge nearest
+ * the link, rather than computing a top, means the popover can grow as the
+ * note fits itself without moving off the link — and the half it opens into
+ * always has room for its 40vh cap. With no link to go by, it keeps the
+ * stylesheet's place at the bottom centre.
+ */
+function placeFootnote(anchor?: DOMRect) {
+  const s = footnoteEl.style
+  if (!anchor) {
+    s.left = s.top = s.bottom = s.transform = ''
+    return
+  }
+  const w = footnoteEl.offsetWidth
+  const centre = anchor.left + anchor.width / 2
+  const left = Math.max(NOTE_GAP, Math.min(centre - w / 2, innerWidth - w - NOTE_GAP))
+  s.left = `${left}px`
+  s.transform = 'none'
+  if (anchor.top + anchor.height / 2 < innerHeight / 2) {
+    s.top = `${anchor.bottom + NOTE_GAP}px`
+    s.bottom = 'auto'
+  } else {
+    s.top = 'auto'
+    s.bottom = `${innerHeight - anchor.top + NOTE_GAP}px`
+  }
 }
 
 function closeFootnote() {
